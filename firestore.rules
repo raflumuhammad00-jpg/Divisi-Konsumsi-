@@ -1,0 +1,333 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---- Global Hardened Helper Primitives ----
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidStr(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidInt(val, minVal, maxVal) {
+      return val is int && val >= minVal && val <= maxVal;
+    }
+
+    function isWorkspaceOwner(workspaceId) {
+      return isSignedIn() && request.auth.uid == workspaceId;
+    }
+
+    // ---- Entity Validation Blueprints (called on BOTH create & update) ----
+    function isValidLoanMeta(meta) {
+      return meta is map
+        && meta.keys().hasAll([
+          'judul', 'subjudul', 'tanggal', 'acara', 'catatan',
+          'pjLabel', 'pjNama', 'koordinatorLabel', 'koordinatorNama'
+        ])
+        && meta.keys().hasOnly([
+          'judul', 'subjudul', 'tanggal', 'acara', 'catatan',
+          'pjLabel', 'pjNama', 'koordinatorLabel', 'koordinatorNama'
+        ])
+        && isValidStr(meta.judul, 0, 150)
+        && isValidStr(meta.subjudul, 0, 200)
+        && isValidStr(meta.tanggal, 0, 60)
+        && isValidStr(meta.acara, 0, 150)
+        && isValidStr(meta.catatan, 0, 1000)
+        && isValidStr(meta.pjLabel, 0, 120)
+        && isValidStr(meta.pjNama, 0, 120)
+        && isValidStr(meta.koordinatorLabel, 0, 120)
+        && isValidStr(meta.koordinatorNama, 0, 120);
+    }
+
+    function isValidRabMeta(meta) {
+      return meta is map
+        && meta.keys().hasAll(['judul', 'keteranganHijau', 'tanggal', 'acara'])
+        && meta.keys().hasOnly(['judul', 'keteranganHijau', 'tanggal', 'acara'])
+        && isValidStr(meta.judul, 0, 150)
+        && isValidStr(meta.keteranganHijau, 0, 200)
+        && isValidStr(meta.tanggal, 0, 60)
+        && isValidStr(meta.acara, 0, 150);
+    }
+
+    function isValidWorkspace(data) {
+      return data.keys().hasAll(['ownerId', 'title', 'loanMeta', 'rabMeta', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'title', 'loanMeta', 'rabMeta', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidStr(data.title, 1, 120)
+        && isValidLoanMeta(data.loanMeta)
+        && isValidRabMeta(data.rabMeta)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLoanItem(data, workspaceId) {
+      return data.keys().hasAll([
+        'ownerId', 'workspaceId', 'order', 'nama', 'jumlah', 'pemilik',
+        'diterima', 'diterimaCatatan', 'dikembalikan', 'dikembalikanCatatan',
+        'createdAt', 'updatedAt'
+      ])
+        && data.keys().hasOnly([
+          'ownerId', 'workspaceId', 'order', 'nama', 'jumlah', 'pemilik',
+          'diterima', 'diterimaCatatan', 'dikembalikan', 'dikembalikanCatatan',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.workspaceId)
+        && data.workspaceId == workspaceId
+        && isValidInt(data.order, 0, 10000)
+        && isValidStr(data.nama, 0, 150)
+        && isValidStr(data.jumlah, 0, 60)
+        && isValidStr(data.pemilik, 0, 120)
+        && data.diterima is bool
+        && isValidStr(data.diterimaCatatan, 0, 150)
+        && data.dikembalikan is bool
+        && isValidStr(data.dikembalikanCatatan, 0, 150)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRabCategory(data, workspaceId) {
+      return data.keys().hasAll(['ownerId', 'workspaceId', 'order', 'nama', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'workspaceId', 'order', 'nama', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.workspaceId)
+        && data.workspaceId == workspaceId
+        && isValidInt(data.order, 0, 1000)
+        && isValidStr(data.nama, 1, 100)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRabItem(data, workspaceId) {
+      return data.keys().hasAll([
+        'ownerId', 'workspaceId', 'categoryId', 'order', 'nama', 'satuan',
+        'harga', 'jumlah', 'donasi', 'terpenuhi', 'catatan',
+        'createdAt', 'updatedAt'
+      ])
+        && data.keys().hasOnly([
+          'ownerId', 'workspaceId', 'categoryId', 'order', 'nama', 'satuan',
+          'harga', 'jumlah', 'donasi', 'terpenuhi', 'catatan',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.workspaceId)
+        && data.workspaceId == workspaceId
+        && isValidId(data.categoryId)
+        && isValidInt(data.order, 0, 10000)
+        && isValidStr(data.nama, 0, 150)
+        && isValidStr(data.satuan, 0, 80)
+        && (data.harga == null || isValidInt(data.harga, 0, 1000000000))
+        && isValidInt(data.jumlah, 0, 1000000000)
+        && data.donasi is bool
+        && data.terpenuhi is bool
+        && isValidStr(data.catatan, 0, 300)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // ---- Master Workspace Collection ----
+    match /workspaces/{workspaceId} {
+      allow get: if isValidId(workspaceId)
+        && isWorkspaceOwner(workspaceId)
+        && (resource == null || existing().ownerId == request.auth.uid);
+
+      allow list: if isSignedIn()
+        && existing().ownerId == request.auth.uid;
+
+      allow create: if isVerifiedUser()
+        && isValidId(workspaceId)
+        && isWorkspaceOwner(workspaceId)
+        && isValidWorkspace(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(workspaceId)
+        && isWorkspaceOwner(workspaceId)
+        && isValidWorkspace(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Update Loan metadata
+          incoming().diff(existing()).affectedKeys().hasOnly(['loanMeta', 'updatedAt'])
+          // Action: Update RAB metadata
+          || incoming().diff(existing()).affectedKeys().hasOnly(['rabMeta', 'updatedAt'])
+          // Action: Update workspace title or full metadata
+          || incoming().diff(existing()).affectedKeys().hasOnly(['title', 'loanMeta', 'rabMeta', 'updatedAt'])
+        );
+
+      allow delete: if isVerifiedUser()
+        && isValidId(workspaceId)
+        && isWorkspaceOwner(workspaceId)
+        && existing().ownerId == request.auth.uid;
+
+      // ---- Subcollection: Loan Items ----
+      match /loanItems/{itemId} {
+        allow get: if isValidId(workspaceId)
+          && isValidId(itemId)
+          && isWorkspaceOwner(workspaceId)
+          && existing().ownerId == request.auth.uid;
+
+        allow list: if isWorkspaceOwner(workspaceId)
+          && existing().ownerId == request.auth.uid;
+
+        allow create: if isVerifiedUser()
+          && isValidId(workspaceId)
+          && isValidId(itemId)
+          && isWorkspaceOwner(workspaceId)
+          && isValidLoanItem(incoming(), workspaceId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && existsAfter(/databases/$(database)/documents/workspaces/$(workspaceId));
+
+        allow update: if isVerifiedUser()
+          && isValidId(workspaceId)
+          && isValidId(itemId)
+          && isWorkspaceOwner(workspaceId)
+          && isValidLoanItem(incoming(), workspaceId)
+          && existing().ownerId == request.auth.uid
+          && incoming().ownerId == existing().ownerId
+          && incoming().workspaceId == existing().workspaceId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            // Action: Edit loan item details
+            incoming().diff(existing()).affectedKeys().hasOnly(['nama', 'jumlah', 'pemilik', 'order', 'updatedAt'])
+            // Action: Toggle received/returned status & initials
+            || incoming().diff(existing()).affectedKeys().hasOnly(['diterima', 'diterimaCatatan', 'dikembalikan', 'dikembalikanCatatan', 'updatedAt'])
+            // Action: Full item edit
+            || incoming().diff(existing()).affectedKeys().hasOnly([
+              'order', 'nama', 'jumlah', 'pemilik',
+              'diterima', 'diterimaCatatan', 'dikembalikan', 'dikembalikanCatatan',
+              'updatedAt'
+            ])
+          );
+
+        allow delete: if isVerifiedUser()
+          && isValidId(workspaceId)
+          && isValidId(itemId)
+          && isWorkspaceOwner(workspaceId)
+          && existing().ownerId == request.auth.uid;
+      }
+
+      // ---- Subcollection: RAB Categories ----
+      match /rabCategories/{categoryId} {
+        allow get: if isValidId(workspaceId)
+          && isValidId(categoryId)
+          && isWorkspaceOwner(workspaceId)
+          && existing().ownerId == request.auth.uid;
+
+        allow list: if isWorkspaceOwner(workspaceId)
+          && existing().ownerId == request.auth.uid;
+
+        allow create: if isVerifiedUser()
+          && isValidId(workspaceId)
+          && isValidId(categoryId)
+          && isWorkspaceOwner(workspaceId)
+          && isValidRabCategory(incoming(), workspaceId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && existsAfter(/databases/$(database)/documents/workspaces/$(workspaceId));
+
+        allow update: if isVerifiedUser()
+          && isValidId(workspaceId)
+          && isValidId(categoryId)
+          && isWorkspaceOwner(workspaceId)
+          && isValidRabCategory(incoming(), workspaceId)
+          && existing().ownerId == request.auth.uid
+          && incoming().ownerId == existing().ownerId
+          && incoming().workspaceId == existing().workspaceId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            // Action: Rename or reorder category
+            incoming().diff(existing()).affectedKeys().hasOnly(['nama', 'order', 'updatedAt'])
+          );
+
+        allow delete: if isVerifiedUser()
+          && isValidId(workspaceId)
+          && isValidId(categoryId)
+          && isWorkspaceOwner(workspaceId)
+          && existing().ownerId == request.auth.uid;
+      }
+
+      // ---- Subcollection: RAB Items ----
+      match /rabItems/{itemId} {
+        allow get: if isValidId(workspaceId)
+          && isValidId(itemId)
+          && isWorkspaceOwner(workspaceId)
+          && existing().ownerId == request.auth.uid;
+
+        allow list: if isWorkspaceOwner(workspaceId)
+          && existing().ownerId == request.auth.uid;
+
+        allow create: if isVerifiedUser()
+          && isValidId(workspaceId)
+          && isValidId(itemId)
+          && isWorkspaceOwner(workspaceId)
+          && isValidRabItem(incoming(), workspaceId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && existsAfter(/databases/$(database)/documents/workspaces/$(workspaceId))
+          && existsAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/rabCategories/$(incoming().categoryId));
+
+        allow update: if isVerifiedUser()
+          && isValidId(workspaceId)
+          && isValidId(itemId)
+          && isWorkspaceOwner(workspaceId)
+          && isValidRabItem(incoming(), workspaceId)
+          && existing().ownerId == request.auth.uid
+          && incoming().ownerId == existing().ownerId
+          && incoming().workspaceId == existing().workspaceId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            // Action: Toggle fulfilled (Stabilo Hijau)
+            incoming().diff(existing()).affectedKeys().hasOnly(['terpenuhi', 'updatedAt'])
+            // Action: Toggle donation status (auto-highlights fulfilled)
+            || incoming().diff(existing()).affectedKeys().hasOnly(['donasi', 'terpenuhi', 'updatedAt'])
+            // Action: Full item edit
+            || incoming().diff(existing()).affectedKeys().hasOnly([
+              'order', 'nama', 'satuan', 'harga', 'jumlah',
+              'donasi', 'terpenuhi', 'catatan', 'updatedAt'
+            ])
+          );
+
+        allow delete: if isVerifiedUser()
+          && isValidId(workspaceId)
+          && isValidId(itemId)
+          && isWorkspaceOwner(workspaceId)
+          && existing().ownerId == request.auth.uid;
+      }
+    }
+  }
+}

@@ -1,0 +1,243 @@
+{
+  "entities": {
+    "Workspace": {
+      "title": "Workspace",
+      "description": "Metadata dokumen Daftar Barang yang Dipinjam dan RAB Pegangan Divisi Konsumsi milik pengguna.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "UID pemilik workspace (harus sama dengan request.auth.uid).",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "description": "Nama ruang kerja.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "loanMeta": {
+          "type": "object",
+          "description": "Metadata header dan penandatangan untuk lembar Daftar Barang yang Dipinjam."
+        },
+        "rabMeta": {
+          "type": "object",
+          "description": "Metadata header untuk lembar RAB Pegangan Divisi Konsumsi."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembuatan dokumen dari serverTimestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembaruan terakhir dari serverTimestamp."
+        }
+      },
+      "required": ["ownerId", "title", "loanMeta", "rabMeta", "createdAt", "updatedAt"]
+    },
+    "LoanItem": {
+      "title": "LoanItem",
+      "description": "Satu baris barang dalam Daftar Barang yang Dipinjam Divisi Konsumsi.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "workspaceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "order": {
+          "type": "integer",
+          "description": "Urutan tampilan baris."
+        },
+        "nama": {
+          "type": "string",
+          "maxLength": 150
+        },
+        "jumlah": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "pemilik": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "diterima": {
+          "type": "boolean"
+        },
+        "diterimaCatatan": {
+          "type": "string",
+          "maxLength": 150
+        },
+        "dikembalikan": {
+          "type": "boolean"
+        },
+        "dikembalikanCatatan": {
+          "type": "string",
+          "maxLength": 150
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "workspaceId",
+        "order",
+        "nama",
+        "jumlah",
+        "pemilik",
+        "diterima",
+        "diterimaCatatan",
+        "dikembalikan",
+        "dikembalikanCatatan",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RabCategory": {
+      "title": "RabCategory",
+      "description": "Kategori pengelompokan item dalam RAB Pegangan Divisi Konsumsi.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "workspaceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "order": {
+          "type": "integer"
+        },
+        "nama": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "workspaceId", "order", "nama", "createdAt", "updatedAt"]
+    },
+    "RabItem": {
+      "title": "RabItem",
+      "description": "Satu baris kebutuhan anggaran dalam RAB Pegangan Divisi Konsumsi.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "workspaceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "categoryId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "order": {
+          "type": "integer"
+        },
+        "nama": {
+          "type": "string",
+          "maxLength": 150
+        },
+        "satuan": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "harga": {
+          "type": "integer"
+        },
+        "jumlah": {
+          "type": "integer"
+        },
+        "donasi": {
+          "type": "boolean"
+        },
+        "terpenuhi": {
+          "type": "boolean"
+        },
+        "catatan": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "workspaceId",
+        "categoryId",
+        "order",
+        "nama",
+        "satuan",
+        "harga",
+        "jumlah",
+        "donasi",
+        "terpenuhi",
+        "catatan",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/workspaces/{workspaceId}": {
+      "schema": { "$ref": "#/entities/Workspace" },
+      "description": "Dokumen induk ruang kerja Divisi Konsumsi milik pengguna (workspaceId = uid pengguna)."
+    },
+    "/workspaces/{workspaceId}/loanItems/{itemId}": {
+      "schema": { "$ref": "#/entities/LoanItem" },
+      "description": "Subkoleksi daftar barang yang dipinjam milik workspace."
+    },
+    "/workspaces/{workspaceId}/rabCategories/{categoryId}": {
+      "schema": { "$ref": "#/entities/RabCategory" },
+      "description": "Subkoleksi kategori anggaran RAB milik workspace."
+    },
+    "/workspaces/{workspaceId}/rabItems/{itemId}": {
+      "schema": { "$ref": "#/entities/RabItem" },
+      "description": "Subkoleksi baris item RAB milik workspace, merujuk ke rabCategories/{categoryId}."
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Divisi Konsumsi — Inventaris & RAB",
+  "description": "Ruang kerja interaktif dan responsif untuk mengelola serta mengedit Daftar Barang yang Dipinjam dan RAB Pegangan Divisi Konsumsi.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
